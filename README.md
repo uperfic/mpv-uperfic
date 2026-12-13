@@ -13,8 +13,6 @@
 
 <img src="docs/ui-menu.webp" width="440" alt="右键菜单"> <img src="docs/ui-history.webp" width="440" alt="播放记录">
 
-配色取自 Logo 本身（底 `#160A13`、主色红 `#F4515C`、激活洋红 `#E0236B`），桌面图标与启动页图同一套 SVG 源文件。
-
 </div>
 
 ## 功能
@@ -32,7 +30,7 @@
 
 ## 安装
 
-> 需要 **mpv 0.36+**（脚本用到 `script-modules`、`user-data`、`overlay-add`）。
+> 需要 **mpv 0.36+**。
 
 **Linux**
 
@@ -61,7 +59,7 @@ powershell -ExecutionPolicy Bypass -File tools\platform\smoke.ps1
 
 打 Windows 便携包：`python3 tools/package/build-windows-package.py --verify`（不含 mpv 二进制，自动排除 Cookie/日志/状态）。
 
-## 依赖（缺了不影响启动，只是对应功能不可用）
+## 依赖
 
 | 功能 | 需要 |
 | --- | --- |
@@ -116,8 +114,6 @@ tools/fonts/fetch-osd-fonts.sh --check    # 检查是否齐
 └── state/ files/ cache/     运行后生成：状态、历史、日志、输出、缓存
 ```
 
-改这里的顺序就是优先级：`mpv.d/` 后值覆盖前值，平台差异放 `mpv.d/platform/*.conf`。改动 `mpv.conf`、`input.conf`、`scripts/`、`script-opts/` 后需重启 mpv 生效。
-
 ## 自带工具
 
 | 路径 | 作用 |
@@ -128,18 +124,14 @@ tools/fonts/fetch-osd-fonts.sh --check    # 检查是否齐
 | `tools/icons/render-icons.sh` | 三档 SVG → 全部 hicolor 尺寸 + 启动页图（`--install` 才写入系统） |
 | `tools/config-tool/` `tools/mpv-web/` | PySide6 图形配置工具 / 浏览器「用 mpv 播放」按钮 |
 
-## 仓库里不会有的东西
-
-`.gitignore` 已挡掉，克隆下来是干净配置：`state/`（播放记录、书签、设置、日志）、`online-media/*-cookies.txt`、`tools/mpv-web/mpv-web.env`（复制 `.example` 自己生成 token）、`fonts/osd/`（用脚本下载）、`fonts/sub/`（你自备）、`cache/ files/ dist/`、`script-assets/startup-format-logos/runtime/`。
-
 ## 致谢
 
 - **[mpv-Yaozhi](https://github.com/Yaozhil/mpv-Yaozhi)**（YaoPlayer）— 分叉起点：中文化整合包思路、uosc 中文化与右键菜单骨架、弹幕/网盘/章节/截图脚本组织方式。
 - **[uosc](https://github.com/tomasklaen/uosc)** — 底栏、菜单、搜索面板框架；本仓库在其上做了大量二次开发（历史菜单、网盘子菜单、语言切换、配色、光标定位修复）。
 - 以及 [uosc_danmaku](https://github.com/Tony15246/uosc_danmaku)、[thumbfast](https://github.com/po5/thumbfast)、[Anime4K](https://github.com/bloc97/Anime4K)、[RAVU](https://github.com/bjin/mpv-prescalers)、[yt-dlp](https://github.com/yt-dlp/yt-dlp)、[alass](https://github.com/kaegi/alass)、[ffmpeg](https://ffmpeg.org)、Material Icons 图标集。
 
-各脚本头部保留了原作者信息；第三方着色器、字体、图标遵循其自身许可。
-
 ## 许可
 
-[MIT](LICENSE.md)。仅供个人媒体播放，不含任何破解或版权规避手段；在线媒体功能只是调用公开接口与用户自己的账号 Cookie。
+[MIT](LICENSE.md)。
+各脚本头部保留了原作者信息；第三方着色器、字体、图标遵循其自身许可。
+仅供个人媒体播放，不含任何破解或版权规避手段；在线媒体功能只是调用公开接口与用户自己的账号 Cookie。
