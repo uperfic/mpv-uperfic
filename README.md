@@ -171,8 +171,8 @@ python3 tools/package/build-windows-package.py --verify
 | --- | --- | --- | --- |
 | `uosc_icons.otf` | 底栏/菜单的全部图标（播放、音量、箭头…） | Apache-2.0（就是 Material Icons Round） | [uosc `src/fonts/`](https://github.com/tomasklaen/uosc/tree/main/src/fonts) |
 | `uosc_textures.ttf` | 底栏进度条两侧的渐隐纹理 | MIT（uosc） | 同上 |
-| `MaterialIconsRound-Regular.otf` | 可选，自定义 OSD 图标时才要 | Apache-2.0 | [google/material-design-icons](https://github.com/google/material-design-icons/blob/master/font/MaterialIconsRound-Regular.otf) |
-| `Material-Design-Iconic-Font.ttf` | 可选，mpv-Yaozhi 时代留下的图标字体 | SIL OFL-1.1 | [zavoloklom/material-design-iconic-font](https://github.com/zavoloklom/material-design-iconic-font) |
+| `MaterialIconsRound-Regular.otf` | 可选；与 `uosc_icons.otf` 是同一份字体（只有按文件名引用时才需要） | Apache-2.0 | [google/material-design-icons](https://github.com/google/material-design-icons/blob/master/font/MaterialIconsRound-Regular.otf) |
+| `Material-Design-Iconic-Font.ttf` | 可选；当前脚本已不引用，自制 OSD 图标时才可能用到（mpv-Yaozhi 遗留） | SIL OFL-1.1 | [zavoloklom/material-design-iconic-font](https://github.com/zavoloklom/material-design-iconic-font) |
 
 下载（默认走 jsDelivr CDN，国内可达；失败自动回退 `raw.githubusercontent.com`）：
 
