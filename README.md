@@ -76,7 +76,7 @@
 
 ```bash
 # 1. 取配置
-git clone <this-repo> ~/.config/mpv     # 已有配置的话先备份
+git clone https://github.com/uperfic/mpv-uperfic.git ~/.config/mpv   # 已有配置的话先备份
 
 # 2. 依赖（Debian/Ubuntu 示例，按需）
 sudo apt install mpv ffmpeg yt-dlp alass fontconfig librsvg2-common python3-gi \
@@ -103,7 +103,7 @@ python3 tools/platform/switch.py --check     # 应输出 current.conf -> linux
 #    解压到比如 D:\mpv
 
 # 2. 取配置：直接克隆成 portable_config（放在 mpv.exe 同级）
-git clone <this-repo> D:\mpv\portable_config
+git clone https://github.com/uperfic/mpv-uperfic.git D:\mpv\portable_config
 #    或用 release 里的 zip：解压出的 portable_config 放到 mpv.exe 同级即可
 
 # 3. 字体（必需）：Git Bash 里跑
