@@ -1,13 +1,8 @@
 MIT License
 
 Copyright (c) 2026 uperfic
-
-本仓库是 mpv-Yaozhi（YaoPlayer）配置的分叉与长期维护版本：
-- 上游：Copyright (c) 2024 吴南李
-- 二传：Copyright (c) 2026 Yaozhil  https://github.com/Yaozhil/mpv-Yaozhi
-
-以下为适用于本仓库全部内容的 MIT 许可正文；上游与二传的版权声明一并保留。
-
+Copyright (c) 2024 吴南李
+Copyright (c) 2026 Yaozhil
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
