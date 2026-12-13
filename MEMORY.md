@@ -98,6 +98,7 @@
 | 选项名/语法坑 | `title-bar` 是 flag：写 `title-bar=yes`，`no-title-bar=no` 会报 “option doesn't take a parameter”。`profile-desc/profile-cond/profile-restore` 不在 `mp --list-options` 里但合法（doctor 要放行）。`gpu-api=d3d11` 在 Linux 上只是 `isn't supported` 非致命，但若 `input-ipc-server` 是管道会**在配置目录里建出 `\\.\pipe\mpvsocket` 这样的 socket 文件**，冒烟必须在临时目录做。 |
 | 平台配错时的行为 | `scripts/00-platform.lua` 最早加载，比对 `current.conf` 注释里的 `# platform=` 与真实平台：不一致就 `error` + 按 `SAFE_OVERRIDES` 就地纠正 9 个可热改选项；`gpu-api`/`gpu-context` 因 VO 已建无法热改，只提示 `switch.py --write`。 |
 | IPTV 原子保存方向写反 | `uperfic-iptv-store.lua` 原本「非 Windows 直接报错」，与实现（POSIX `os.rename` 原子替换）完全相反；现两条路径都走 `platform.mkdir_p` + 原子替换。 |
+| 字体不入库 | 2026-12-13 决定：`fonts/osd/`（除 `README.md`）与 `fonts/sub/` 全部 gitignore，第三方字体（Material Icons Round = Apache-2.0、Material-Design-Iconic-Font = OFL-1.1、uosc 字体 = MIT）不再随仓库分发，改由 `tools/fonts/fetch-osd-fonts.sh` 从 jsDelivr 拉（失败回退 raw.githubusercontent.com）。`uosc_icons.otf` 与 `MaterialIconsRound-Regular.otf` 是同一份二进制的改名副本，`uosc/lib/ass.lua` 里写的族名 `MaterialIconsRound-Regular` 靠 uosc_icons 的名字表即可命中，所以只下 uosc 的两份也能正常显示图标。缺字体时表现为图标变方框（不影响播放）。打包脚本 `ensure_icon_fonts()` 会自动补齐。 |
 | 窗口最小化权威来源 | Wayland 单向，Windows 才有 `window-minimized` 真值；`presentation-watch.lua` 加 `MINIMIZED_AUTHORITATIVE`（仅 Windows 信任，其余仍用 `vo-passes` 指纹）。 |
 
 ## 7. 已知限制

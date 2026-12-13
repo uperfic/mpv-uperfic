@@ -18,7 +18,8 @@
         └── README-Windows.md ← 依赖清单与启动说明
 
 默认**不含 mpv 二进制、不含系统字体**（字体走 Windows 自带的 Microsoft YaHei UI；
-只带 uosc 必需的 `fonts/osd` 图标字体，0.9MB；`--strip-fonts` 可连它一起去掉）。
+只带 uosc 必需的 `fonts/osd` 图标字体，由 `tools/fonts/fetch-osd-fonts.sh`
+下载，仓库本身不含字体；`--strip-fonts` 可连它一起去掉）。
 
 默认排除（体积/本机状态）：`cache/ state/ files/ .config-tool/ __pycache__/
 *.log online-media/runtime/ network-media/vendor/ script-assets/startup-format-logos/
@@ -102,7 +103,7 @@ README = """\
 | 字幕默认 | `Microsoft YaHei UI` | Windows 10/11 自带 |
 | OSD/UI 文本 | `Microsoft YaHei UI` | Windows 10/11 自带 |
 | 字幕里指定的 楷体/仿宋/黑体/宋体 | 系统同名 | Windows 自带（`simkai.ttf`/`simfang.ttf`/`simhei.ttf`/`simsun.ttc`） |
-| uosc 图标 | 包内 `fonts/osd/` 的 4 个图标字体（约 0.9MB） | 必需，无法用系统字体替代 |
+| uosc 图标 | 包内 `fonts/osd/` 的 4 个图标字体（约 0.9MB） | `tools/fonts/fetch-osd-fonts.sh --legacy` 下载（仓库不含字体文件），必需 |
 
 - `sub-font-provider=auto`：Windows 上走 **DirectWrite**（不加装 fontconfig），字体按需取系统字体。
 - **视频同目录的 `Fonts/`** 仍会被自动识别（`sub-fonts-dir-auto.lua`）：Windows 无 `fc-scan`
@@ -222,6 +223,24 @@ def make_zip(root: Path, zip_path: Path) -> None:
                 zf.writestr(str(path.relative_to(root.parent)) + "/", "")
 
 
+def ensure_icon_fonts(force: bool = False) -> bool:
+    """fonts/osd 缺字体时尝试用仓库脚本补齐（仓库不携带第三方字体）。"""
+    out = REPO / "fonts/osd"
+    script = REPO / "tools/fonts/fetch-osd-fonts.sh"
+    if not force and (out / "uosc_icons.otf").exists() and (out / "uosc_textures.ttf").exists():
+        return True
+    if not script.exists() or shutil.which("bash") is None:
+        print("  ! fonts/osd 缺少 uosc 图标字体，且无法自动下载（请手动运行 tools/fonts/fetch-osd-fonts.sh）")
+        return False
+    print("  · fonts/osd 缺图标字体，自动下载…")
+    res = subprocess.run(["bash", str(script), "--legacy"], capture_output=True, text=True)
+    if res.returncode != 0:
+        tail = (res.stderr or res.stdout).strip().splitlines()
+        print("  ! 自动下载失败：" + (tail[-1] if tail else "未知错误"))
+        return False
+    return (out / "uosc_icons.otf").exists()
+
+
 def verify(root: Path, mpv: str | None, require_icon_fonts: bool = True) -> int:
     """静态校验：必带文件齐全 + current.conf 指向 windows + 可选 mpv 冒烟。"""
     problems = []
@@ -270,6 +289,8 @@ def main() -> int:
     ap.add_argument("--with-logos", action="store_true", help="包含启动格式图标（约 67MB）")
     ap.add_argument("--with-tools", action="store_true", help="包含 tools/（诊断与图标/打包脚本）")
     ap.add_argument("--slim", action="store_true", help="只带最小可运行集（等价于不加任何 --with-*）")
+    ap.add_argument("--fetch-fonts", action="store_true",
+                    help="打包前用 tools/fonts/fetch-osd-fonts.sh 补齐图标字体（默认也自动尝试）")
     ap.add_argument("--strip-fonts", action="store_true",
                     help="连 fonts/osd 的 4 个图标字体也不带（uosc 图标/进度条图标会消失）")
     ap.add_argument("--no-zip", action="store_true", help="只生成目录，不压 zip")
@@ -283,6 +304,9 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="uperfic-pack-") as tmp:
         stage = Path(tmp) / "portable_config"
         stage.mkdir(parents=True)
+
+        if not args.strip_fonts:
+            ensure_icon_fonts(force=args.fetch_fonts)
 
         targets = list(ALWAYS)
         if args.strip_fonts:

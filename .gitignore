@@ -13,6 +13,10 @@ __pycache__/
 script-assets/startup-format-logos/runtime/
 tools/mpv-web/test/.cache/
 .cache/
+
+# 字体：仓库不分发第三方字体（许可证），用 tools/fonts/fetch-osd-fonts.sh 拉取
+fonts/osd/*
+!fonts/osd/README.md
 fonts/sub/
 
 # 账号与凭据

@@ -1,6 +1,6 @@
 # mpv-Uperfic 配置工作流（AGENTS.md）
 
-> 工作区 `~/.config/mpv`（git 仓库，分支 `main`；`.gitignore` 已挡掉 `state/`、Cookie、`*.env`、`fonts/sub` 等个人数据）。当前状态与操作规则以本文为准；决策历史与根因见 `MEMORY.md`。
+> 工作区 `~/.config/mpv`（git 仓库，分支 `main`；`.gitignore` 已挡掉 `state/`、Cookie、`*.env`、`fonts/osd`、`fonts/sub` 等个人数据与第三方字体）。当前状态与操作规则以本文为准；决策历史与根因见 `MEMORY.md`。
 
 ## 0. 规范
 
@@ -32,7 +32,8 @@
 
 ### 2.3 字体与 OSD
 
-- `fonts/sub/` 交 fontconfig 按需加载；`fonts/osd/` 只放 4 个 uosc/Material 图标字体（~0.9MB）。
+- `fonts/sub/` 交 fontconfig 按需加载；`fonts/osd/` 只放 uosc/Material 图标字体（~0.9MB）。
+- **字体不入库**：`fonts/osd/`（除 `README.md`）与 `fonts/sub/` 都在 `.gitignore` 里，第三方字体有 Apache-2.0 / OFL 许可，不再分发。首次部署跑 `tools/fonts/fetch-osd-fonts.sh`（默认 jsDelivr，失败回退 raw.githubusercontent.com；`--legacy` 连带 Material 图标字体，`--check` 只检查）；Windows 手动下载命令见 README「字体」一节。缺 `uosc_icons.otf` 时 uosc 图标会变成方框。
 - **不要往 `fonts/osd/` 放 CJK 全字库**：每个 `osd-overlay` 的 libass renderer 会整份载入；OSD 中文走系统 Noto CJK。
 - `subtitles.conf` 的 `sub-fonts-dir` 留空 + `sub-font-provider=fontconfig`，否则 libass 预读目录内全部字体。
 - 视频同目录 `Fonts/` 由 `sub-fonts-dir-auto.lua` 处理：小目录直用，大目录 `fc-scan` 筛选软链到 `cache/fonts/slim-<hash>/`。
@@ -113,7 +114,7 @@
 - 目录创建统一 `platform.mkdir_p(path)`（ffi `CreateDirectoryW` / POSIX `mkdir` 逐级，`os.execute` 兜底），不再 `os.execute('mkdir -p')`。
 - 平台能力门控用 `caps`/`is_windows`：`fc-scan`+软链（`sub-fonts-dir-auto.lua` 的 `SLIM_SUPPORTED`）、`/proc/mounts`（`alist_speed_indicator.lua` 的 `HAS_PROC_MOUNTS`）、KWin D-Bus（`ontop_mode.lua` 的 `is_kde_wayland()`）、`window-minimized` 权威（`presentation-watch.lua` 的 `MINIMIZED_AUTHORITATIVE`，仅 Windows 信任它）。
 - 体检：`python3 tools/platform/doctor.py`（静态 include/current.conf/选项名/分隔符 + 依赖解析）、`--simulate windows|linux`（临时目录里用本机 mpv 冒烟目标平台配置，只报真实语法错误）、Windows 端 `tools/platform/smoke.ps1`（mpv 定位、d3d11 解析、命名管道 IPC、Lua 错误扫描、`00-platform.lua` 探测）。**改完平台相关文件至少跑一遍 `doctor.py` + `--simulate`**。
-- 发布：`python3 tools/package/build-windows-package.py [--with-fonts|--with-shaders|--with-logos|--with-tools] [--strip-fonts] [--verify]` 生成 `dist/uperfic-mpv-windows-<日期>-<内容哈希>/{portable_config/,README-Windows.md}` 与同名 zip。**默认不含 mpv 二进制**（README 指向 shinchiro/mpv-winbuild-cmake 与 mpv.io，用户自己下载后把 `portable_config` 放到 `mpv.exe` 同级），不加 `--mpv-bin` 就不带任何 exe/dll。**默认不带系统字体**：Windows 侧字体全部取系统自带的 `Microsoft YaHei UI`（`windows.conf` 的 `sub-font`/`osd-font`，`sub-font-provider=auto`→DirectWrite），只随包带 uosc 必需的 `fonts/osd` 图标字体（0.9MB，无法用系统字体替代），`--strip-fonts` 可连它一起去掉；`fonts/sub` 只有 `--with-fonts` 才带（约 50MB）。包里 `current.conf` 强制改成 windows，`state/cache/files` 只留空目录占位，`tools/platform` 常带（README 自检命令要用）；**永不打包** `*-cookies.txt`、`state.json`、`recent.jsonl`、`bookmarks.jsonl`、`runtime/`、`vendor/`、`__pycache__`、`*.log`、`.config-tool/`、`tools/config-tool/`。默认 345 文件 / 9.7MB / zip 2.8MB。
+- 发布：`python3 tools/package/build-windows-package.py [--with-fonts|--with-shaders|--with-logos|--with-tools] [--strip-fonts] [--verify]` 生成 `dist/uperfic-mpv-windows-<日期>-<内容哈希>/{portable_config/,README-Windows.md}` 与同名 zip。**默认不含 mpv 二进制**（README 指向 shinchiro/mpv-winbuild-cmake 与 mpv.io，用户自己下载后把 `portable_config` 放到 `mpv.exe` 同级），不加 `--mpv-bin` 就不带任何 exe/dll。**默认不带系统字体**：Windows 侧字体全部取系统自带的 `Microsoft YaHei UI`（`windows.conf` 的 `sub-font`/`osd-font`，`sub-font-provider=auto`→DirectWrite），只随包带 uosc 必需的 `fonts/osd` 图标字体（0.9MB，无法用系统字体替代；仓库不含该字体，打包前 `ensure_icon_fonts()` 会调 `tools/fonts/fetch-osd-fonts.sh --legacy` 自动补齐，`--fetch-fonts` 强制重下），`--strip-fonts` 可连它一起去掉；`fonts/sub` 只有 `--with-fonts` 才带（约 50MB）。包里 `current.conf` 强制改成 windows，`state/cache/files` 只留空目录占位，`tools/platform` 常带（README 自检命令要用）；**永不打包** `*-cookies.txt`、`state.json`、`recent.jsonl`、`bookmarks.jsonl`、`runtime/`、`vendor/`、`__pycache__`、`*.log`、`.config-tool/`、`tools/config-tool/`。默认 345 文件 / 9.7MB / zip 2.8MB。
 - 实测坑：`mp.command_native({'expand-path','~~'})` 不解析（必须 `'~~/'` 再 `gsub('/+$','')`）；`--config-dir` 下 `~~` 指向该目录，且 `include=` 支持通配符（`mpv.d/*.conf` 可用）；`title-bar` 是 flag，写 `title-bar=yes` 而不是 `no-title-bar=no`；`gpu-api=d3d11` 在 Linux 上只是 `isn't supported` 非致命，但会以选项名建 socket 文件——冒烟要在临时目录里做。
 
 ## 3. 关键约束
@@ -145,7 +146,7 @@
 ├── cache/                可重建缓存
 ├── bin/                  可随仓库分发的本地工具（优先级高于 PATH，见 §2.10）
 ├── README.md docs/       发布到 GitHub 的 README 与截图（改功能时同步）
-└── tools/                mpv-web/（浏览器联动）、config-tool/（PySide6 图形化配置工具）、icons/（图标三档 SVG + 渲染脚本）、desktop/（mpv.desktop 模板 + 安装脚本）、platform/（switch.py / doctor.py / smoke.ps1 / switch.ps1）、package/（Windows 便携包打包）
+└── tools/                mpv-web/（浏览器联动）、config-tool/（PySide6 图形化配置工具）、icons/（图标三档 SVG + 渲染脚本）、desktop/（mpv.desktop 模板 + 安装脚本）、platform/（switch.py / doctor.py / smoke.ps1 / switch.ps1）、package/（Windows 便携包打包）、fonts/（图标字体下载）
 ```
 
 ## 5. 验证

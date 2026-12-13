@@ -22,6 +22,7 @@
   - [Linux](#linux)
   - [Windows](#windows)
 - [依赖](#依赖)
+- [字体](#字体)
 - [快捷键速查](#快捷键速查)
 - [配置怎么改](#配置怎么改)
 - [自带工具](#自带工具)
@@ -81,13 +82,16 @@ git clone <this-repo> ~/.config/mpv     # 已有配置的话先备份
 sudo apt install mpv ffmpeg yt-dlp alass fontconfig librsvg2-common python3-gi \
                  wl-clipboard xdg-utils libbluray-bdj default-jre
 
-# 3. 桌面图标（可选）
+# 3. 字体（必需：仓库不带字体文件，见「字体」一节）
+tools/fonts/fetch-osd-fonts.sh
+
+# 4. 桌面图标（可选）
 tools/icons/render-icons.sh --install
 
-# 4. 桌面入口（可选，等价于自己写 mpv.desktop）
+# 5. 桌面入口（可选，等价于自己写 mpv.desktop）
 tools/desktop/install-desktop-entry.sh
 
-# 5. 自检
+# 6. 自检
 python3 tools/platform/doctor.py
 python3 tools/platform/switch.py --check     # 应输出 current.conf -> linux
 ```
@@ -102,10 +106,13 @@ python3 tools/platform/switch.py --check     # 应输出 current.conf -> linux
 git clone <this-repo> D:\mpv\portable_config
 #    或用 release 里的 zip：解压出的 portable_config 放到 mpv.exe 同级即可
 
-# 3. 确认平台选择
+# 3. 字体（必需）：Git Bash 里跑
+bash tools/fonts/fetch-osd-fonts.sh
+
+# 4. 确认平台选择
 python tools\platform\switch.py --check      # current.conf -> windows
 
-# 4. 自检
+# 5. 自检
 python tools\platform\doctor.py
 powershell -ExecutionPolicy Bypass -File tools\platform\smoke.ps1
 ```
@@ -121,7 +128,7 @@ D:\mpv\
     └── scripts\ script-modules\ ...
 ```
 
-Windows 侧字体全部用系统自带（字幕/OSD = `Microsoft YaHei UI`，`sub-font-provider=auto` 走 DirectWrite），**不需要额外装字体**；只有 uosc 图标字体随配置附带（`fonts/osd/`，约 0.9MB）。
+Windows 侧文本字体全部用系统自带（字幕/OSD = `Microsoft YaHei UI`，`sub-font-provider=auto` 走 DirectWrite），**不需要额外装字体**；唯一要自己准备的是 uosc 的图标字体（`fonts/osd/`，约 0.9MB），跑一次第 3 步的脚本即可。
 
 > ⚠️ **Windows 版可打包，但尚未经过实机测试**
 >
@@ -153,6 +160,49 @@ python3 tools/package/build-windows-package.py --verify
 | 图标渲染（仅开发） | `librsvg2-common` + `python3-gi`（或 `CHROME_BIN`）、`imagemagick` |
 
 可执行文件放进 `bin/`（优先于 PATH）或项目内的 `online-media/runtime/`，脚本会自动找到。
+
+## 字体
+
+> 仓库**不包含任何字体文件**——第三方字体有自己的许可证（Apache-2.0 / OFL），与其在仓库里再分发，不如让你本地拉一份，一条命令的事。
+
+### 1. 图标字体（必需，uosc 界面靠它）
+
+| 文件 | 用途 | 许可证 | 来源 |
+| --- | --- | --- | --- |
+| `uosc_icons.otf` | 底栏/菜单的全部图标（播放、音量、箭头…） | Apache-2.0（就是 Material Icons Round） | [uosc `src/fonts/`](https://github.com/tomasklaen/uosc/tree/main/src/fonts) |
+| `uosc_textures.ttf` | 底栏进度条两侧的渐隐纹理 | MIT（uosc） | 同上 |
+| `MaterialIconsRound-Regular.otf` | 可选，自定义 OSD 图标时才要 | Apache-2.0 | [google/material-design-icons](https://github.com/google/material-design-icons/blob/master/font/MaterialIconsRound-Regular.otf) |
+| `Material-Design-Iconic-Font.ttf` | 可选，mpv-Yaozhi 时代留下的图标字体 | SIL OFL-1.1 | [zavoloklom/material-design-iconic-font](https://github.com/zavoloklom/material-design-iconic-font) |
+
+下载（默认走 jsDelivr CDN，国内可达；失败自动回退 `raw.githubusercontent.com`）：
+
+```bash
+tools/fonts/fetch-osd-fonts.sh            # 只下 uosc 必需的两个
+tools/fonts/fetch-osd-fonts.sh --legacy   # 连带两个 Material 图标字体
+tools/fonts/fetch-osd-fonts.sh --check    # 只检查是否齐
+tools/fonts/fetch-osd-fonts.sh --out /tmp/f  # 下到别处
+```
+
+Windows 上没有 bash 时，用 PowerShell 手动下（路径按自己的 `portable_config` 改）：
+
+```powershell
+$dst = "$env:USERPROFILE\mpv\portable_config\fonts\osd"
+New-Item -ItemType Directory -Force $dst | Out-Null
+curl.exe -fL -o "$dst\uosc_icons.otf"    https://cdn.jsdelivr.net/gh/tomasklaen/uosc@main/src/fonts/uosc_icons.otf
+curl.exe -fL -o "$dst\uosc_textures.ttf" https://cdn.jsdelivr.net/gh/tomasklaen/uosc@main/src/fonts/uosc_textures.ttf
+```
+
+放哪：`fonts/osd/`（`mpv.d/osd.conf` 用 `osd-fonts-dir=~~/fonts/osd` 指过去）。**别往里放中文字体**：libass 会给每个 `osd-overlay` 建独立渲染器并把目录里的字体整份读入，中文 OSD 走系统字体（Linux: Noto CJK，Windows: 微软雅黑）。
+
+### 2. 字幕 / OSD 文本字体（可选，用系统的就行）
+
+- **Linux**：装系统字体即可；`mpv.d/subtitles.conf` 里 `sub-font-provider=fontconfig`、`sub-fonts-dir` 留空，`fonts.conf` 只给**未安装**的字体做别名（`標楷體`、`@仿宋`、`方正准圆*`、`Segoe UI`）。
+- **Windows**：`sub-font-provider=auto` 走 DirectWrite，默认 `Microsoft YaHei UI`；楷体/仿宋/黑体/宋体直接用系统同名。
+- **想自带某个字体**：放进 `fonts/sub/`（已被 `.gitignore` 忽略），再在对应 profile 里设 `sub-fonts-dir=~~/fonts/sub`；视频同目录的 `Fonts/` 也会被 `sub-fonts-dir-auto.lua` 自动识别。
+
+### 3. 许可证提醒
+
+Material Design Icons 是 Apache-2.0（再分发要保留 LICENSE/NOTICE），Material Design Iconic Font 是 SIL OFL-1.1（再分发要随附 OFL 副本，且不能单独售卖字体），uosc 自带字体随 uosc 的 MIT。你要把配置打包发给别人时，请自行确认包内字体的合规性——仓库不带字体，就是为了让你不必处理这一步。
 
 ## 快捷键速查
 
@@ -215,7 +265,7 @@ python3 tools/package/build-windows-package.py --verify
 | `state/` | 播放记录、书签、置顶/弹幕/网盘设置、日志——纯个人数据 |
 | `online-media/*-cookies.txt` | 各平台账号 Cookie |
 | `tools/mpv-web/mpv-web.env` | 浏览器联动 token（复制 `mpv-web.env.example` 自己生成） |
-| `fonts/sub/` | 你自备的字幕字体（体积大、多是版权字体）；先用 `fonts/osd/` 里的图标字体就能跑 |
+| `fonts/osd/`、`fonts/sub/` | 第三方字体（多为版权字体，不再分发）；前者用 `tools/fonts/fetch-osd-fonts.sh` 下载，后者你自己放 |
 | `script-assets/startup-format-logos/runtime/` | 启动页格式图标缓存，运行时自动重建 |
 | `cache/`、`files/`、`dist/`、`.venv/`、`__pycache__/`、`*.log` | 可重建 |
 
