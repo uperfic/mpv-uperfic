@@ -1,0 +1,510 @@
+local i18n = dofile(require("mp").command_native({"expand-path", "~~/script-modules/uperfic-i18n.lua"}))
+--lite version of the code written by sorayuki
+--only keep the function to record the histroy and recover it
+
+local mp = require 'mp'
+local utils = require 'mp.utils'
+local options = require 'mp.options'
+local msg = require 'mp.msg' -- this is for debugging
+local platform = dofile(mp.command_native({ 'expand-path', '~~/script-modules/uperfic-platform.lua' }))
+
+
+local o = {
+    enabled = true,
+    -- eng=English, chs=Chinese Simplified
+    language = 'eng',
+    timeout = 15,
+    save_period = 30,
+    -- 目录播放位置已合并进 state/bookmarks.jsonl（kind="dir"），不再单独建目录/文件
+    -- set false to get playlist from directory
+    use_playlist = true,
+    -- specifies a whitelist of files to find in a directory
+    whitelist = "3gp,amr,amv,asf,avi,avi,bdmv,f4v,flv,m2ts,m4v,mkv,mov,mp4,mpeg,mpg,ogv,rm,rmvb,ts,vob,webm,wmv",
+    -- excluded directories for shared, #windows: ["X:", "Z:", "F:/Download/", "Download"]
+    excluded_dir = [[
+        []
+        ]],
+    included_dir = [[
+    []
+    ]]
+}
+options.read_options(o, _, function() end)
+
+o.excluded_dir = utils.parse_json(o.excluded_dir)
+o.included_dir = utils.parse_json(o.included_dir)
+
+local file_loaded = false
+local hash_cache = {}
+local last_hash_dir = nil
+
+local locals = {
+    ['eng'] = {
+        msg1 = 'Resume successfully',
+        msg2 = 'Resume the last played file in current directory',
+        msg3 = 'Press 1 to confirm, 0 to cancel',
+    },
+    ['chs'] = {
+        msg1 = i18n.t('成功恢复上次播放'),
+        msg2 = i18n.t('是否恢复当前目录的上次播放文件'),
+        msg3 = i18n.t('按1确认，按0取消'),
+    }
+}
+
+-- apply lang opts
+local texts = locals[o.language]
+
+-- `pl` stands for playlist
+local path = nil
+local dir = nil
+local fname = nil
+local pl_count = 0
+local pl_name = nil
+local pl_path = nil
+local pl_list = {}
+local pl_idx = 1
+local current_idx = 1
+local normalize_path = nil
+local bookmark_store = dofile(mp.command_native({'expand-path', '~~/script-modules/bookmark-store.lua'}))
+
+local wait_msg
+local on_key = false
+local wait_jump_timer, timer4saving_history, record_timer
+local record_generation = 0
+
+-- 目录记录不再是 md5(dir).mpv.history 文件，统一存在 bookmarks.jsonl 里；
+-- 旧目录由 00-state-bootstrap.lua 一次性迁移，这里的 is_windows 仍供路径规范化使用。
+local is_windows = package.config:sub(1, 1) == "\\"
+
+local function split(input)
+    local ret = {}
+    for str in string.gmatch(input, "([^,]+)") do
+        ret[#ret + 1] = str
+    end
+    return ret
+end
+
+local ext_whitelist = split(o.whitelist)
+
+local function exclude(extension)
+    if #ext_whitelist > 0 then
+        for _, ext in pairs(ext_whitelist) do
+            if extension == ext then
+                return true
+            end
+        end
+    else
+        return
+    end
+end
+
+local function is_protocol(path)
+    return type(path) == 'string' and (path:find('^%a[%w.+-]-://') ~= nil or path:find('^%a[%w.+-]-:%?') ~= nil)
+end
+
+local function need_ignore(tab, val)
+    for _, element in pairs(tab) do
+        if string.find(val, element) then
+            return true
+        end
+    end
+    return false
+end
+
+local function tablelength(tab)
+    local count = 0
+    for _, _ in pairs(tab) do
+        count = count + 1
+    end
+    return count
+end
+
+local message_overlay = mp.create_osd_overlay('ass-events')
+local message_timer = mp.add_timeout(1, function ()
+    message_overlay:remove()
+end, true)
+
+function show_message(text, time)
+    message_timer:kill()
+    message_timer.timeout = time or 1
+    message_overlay.data = text
+    message_overlay:update()
+    message_timer:resume()
+end
+
+local function normalize(path)
+    if normalize_path ~= nil then
+        if normalize_path then
+            path = mp.command_native({"normalize-path", path})
+        else
+            local directory = mp.get_property("working-directory", "")
+            path = utils.join_path(directory, path:gsub('^%.[\\/]',''))
+            if is_windows then path = path:gsub("\\", "/") end
+        end
+        return path
+    end
+
+    normalize_path = false
+
+    local commands = mp.get_property_native("command-list", {})
+    for _, command in ipairs(commands) do
+        if command.name == "normalize-path" then
+            normalize_path = true
+            break
+        end
+    end
+    return normalize(path)
+end
+
+function refresh_globals()
+    path = mp.get_property("path")
+    fname = mp.get_property("filename")
+    pl_count = mp.get_property_number('playlist-count', 0)
+    if path and not is_protocol(path) then
+        path = normalize(path)
+        dir = utils.split_path(path)
+    else
+        dir = nil
+    end
+end
+
+-- for unix use only
+-- returns a table of command path and varargs, or nil if command was not found
+local function command_exists(command, ...)
+    msg.debug("looking for command:", command)
+    -- 不再经过 sh：platform.which 直接解析 PATH，Windows 上同样可用
+    local command_path = platform.which(command)
+    if command_path then
+        msg.debug("command found:", command_path)
+        return {command_path, ...}
+    end
+    msg.debug("command not found:", command)
+    return nil
+end
+
+local function file_exist(path)
+    local meta = utils.file_info(path)
+    if not meta or not meta.is_file then
+        return false
+    end
+    return true
+end
+
+----- winapi start -----
+-- in windows system, we can use the sorting function provided by the win32 API
+-- see https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-strcmplogicalw
+-- this function was taken from https://github.com/mpvnet-player/mpv.net/issues/575#issuecomment-1817413401
+local winapi = {}
+local is_windows = mp.get_property_native("platform") == "windows"
+
+if is_windows then
+    -- is_ffi_loaded is false usually means the mpv builds without luajit
+    local is_ffi_loaded, ffi = pcall(require, "ffi")
+
+    if is_ffi_loaded then
+        winapi = {
+            ffi = ffi,
+            C = ffi.C,
+            CP_UTF8 = 65001,
+            shlwapi = ffi.load("shlwapi"),
+        }
+
+        -- ffi code from https://github.com/po5/thumbfast, Mozilla Public License Version 2.0
+        ffi.cdef[[
+            int __stdcall MultiByteToWideChar(unsigned int CodePage, unsigned long dwFlags, const char *lpMultiByteStr,
+            int cbMultiByte, wchar_t *lpWideCharStr, int cchWideChar);
+            int __stdcall StrCmpLogicalW(wchar_t *psz1, wchar_t *psz2);
+        ]]
+
+        winapi.utf8_to_wide = function(utf8_str)
+            if utf8_str then
+                local utf16_len = winapi.C.MultiByteToWideChar(winapi.CP_UTF8, 0, utf8_str, -1, nil, 0)
+
+                if utf16_len > 0 then
+                    local utf16_str = winapi.ffi.new("wchar_t[?]", utf16_len)
+
+                    if winapi.C.MultiByteToWideChar(winapi.CP_UTF8, 0, utf8_str, -1, utf16_str, utf16_len) > 0 then
+                        return utf16_str
+                    end
+                end
+            end
+
+            return ""
+        end
+    end
+end
+----- winapi end -----
+
+local function alphanumsort_windows(filenames)
+    table.sort(filenames, function(a, b)
+        local a_wide = winapi.utf8_to_wide(a)
+        local b_wide = winapi.utf8_to_wide(b)
+        return winapi.shlwapi.StrCmpLogicalW(a_wide, b_wide) == -1
+    end)
+
+    return filenames
+end
+
+-- alphanum sorting for humans in Lua
+-- http://notebook.kulchenko.com/algorithms/alphanumeric-natural-sorting-for-humans-in-lua
+local function alphanumsort_lua(filenames)
+    local function padnum(n, d)
+        return #d > 0 and ("%03d%s%.12f"):format(#n, n, tonumber(d) / (10 ^ #d))
+            or ("%03d%s"):format(#n, n)
+    end
+
+    local tuples = {}
+    for i, f in ipairs(filenames) do
+        tuples[i] = {f:lower():gsub("0*(%d+)%.?(%d*)", padnum), f}
+    end
+    table.sort(tuples, function(a, b)
+        return a[1] == b[1] and #b[2] < #a[2] or a[1] < b[1]
+    end)
+    for i, tuple in ipairs(tuples) do filenames[i] = tuple[2] end
+    return filenames
+end
+
+local function alphanumsort(filenames)
+    local is_ffi_loaded = pcall(require, "ffi")
+    if is_windows and is_ffi_loaded then
+        alphanumsort_windows(filenames)
+    else
+        alphanumsort_lua(filenames)
+    end
+end
+
+local function create_playlist(dir)
+    local pl_list = {}
+    local file_list = utils.readdir(dir, 'files')
+    for i = 1, #file_list do
+        local file = file_list[i]
+        local ext = file:match('%.([^./]+)$')
+        if ext and exclude(ext:lower()) then
+            table.insert(pl_list, file)
+            msg.verbose("Adding " .. file)
+        end
+    end
+    alphanumsort(pl_list)
+    return pl_list
+end
+
+local function get_playlist()
+    local pl_list = {}
+    local playlist = mp.get_property_native("playlist")
+    for i = 0, #playlist - 1 do
+        local filename = mp.get_property("playlist/" .. i .. "/filename")
+        local _, file = utils.split_path(filename)
+        table.insert(pl_list, file)
+    end
+    return pl_list
+end
+
+-- get the index of the wanted file playlist
+-- if there is no playlist, return nil
+local function get_playlist_idx(dst_file)
+    if dst_file == nil or dst_file == " " then
+        return nil
+    end
+
+    local idx = nil
+    for i = 1, #pl_list do
+        if (dst_file == pl_list[i]) then
+            idx = i
+            return idx
+        end
+    end
+    return idx
+end
+
+local function jump_resume()
+    mp.unregister_event(jump_resume)
+    show_message(texts.msg1, 2)
+end
+
+local function unbind_key()
+    msg.verbose('Unbinding keys')
+    if wait_jump_timer then wait_jump_timer:kill(); wait_jump_timer = nil end
+    mp.remove_key_binding('key_jump')
+    mp.remove_key_binding('key_cancel')
+end
+
+local function key_jump()
+    on_key = true
+    unbind_key()
+    current_idx = pl_idx
+    mp.register_event('file-loaded', jump_resume)
+    msg.verbose('Jumping to ' .. pl_path)
+    mp.commandv('loadfile', pl_path)
+end
+
+local function key_cancel()
+    on_key = true
+    unbind_key()
+end
+
+local function bind_key()
+    mp.add_forced_key_binding('1', 'key_jump', key_jump)
+    mp.add_forced_key_binding('0', 'key_cancel', key_cancel)
+end
+
+-- creat a .history file
+local function premature_eof(eof)
+    if not eof or not path or is_protocol(path) then return false end
+    -- Unload hooks run while the current demuxer is still available. Preserve
+    -- the existing behavior for intentional ranges and unknown/live sources.
+    if not mp.get_property_bool('seekable', false)
+        or not mp.get_property_bool('options/rebase-start-time', true)
+        or mp.get_property('play-direction', 'forward') ~= 'forward'
+        or mp.get_property('options/end', 'none') ~= 'none'
+        or mp.get_property('options/length', 'none') ~= 'none'
+        or mp.get_property('options/frames', 'all') ~= 'all'
+        or mp.get_property_number('ab-loop-b') ~= nil then return false end
+    local duration = mp.get_property_number('duration')
+    local position = mp.get_property_number('time-pos')
+    if not duration or not position or duration ~= duration or position ~= position
+        or duration <= 0 or duration >= math.huge or position <= 0
+        or position >= duration then return false end
+    return position / duration * 100 < 90 and duration - position > 2
+end
+
+local function record_history()
+    if not o.enabled or not file_loaded then return end
+    refresh_globals()
+    if not path or is_protocol(path) or not dir then return end
+    local eof = mp.get_property_bool("eof-reached")
+    -- missing percent-pos (unknown duration / stream) must not mean "finished":
+    -- that used to clear the directory pointer on the first sample.
+    local percent_pos = mp.get_property_number("percent-pos")
+    -- 空字符串表示“该目录已看完”，下次打开不再跳转
+    local finished = (eof and not premature_eof(eof))
+        or (percent_pos ~= nil and percent_pos >= 90)
+    local ok, err = bookmark_store.set_dir(dir, finished and '' or fname)
+    if not ok then msg.warn('无法写入目录播放记录: ' .. tostring(err)) end
+end
+
+local timeout = o.timeout
+local function wait_jumping()
+    timeout = timeout - 1
+    if timeout > 0 then
+        if not on_key then
+            local msg = string.format("%s -- %s? (%s) %02d", wait_msg, texts.msg2, texts.msg3, timeout)
+            show_message(msg, 1)
+            bind_key()
+        else
+            timeout = 0
+            wait_jump_timer:kill()
+            unbind_key()
+        end
+    else
+        wait_jump_timer:kill()
+        unbind_key()
+    end
+end
+
+-- record the file name when video is paused
+-- and stop the timer
+local function pause(_, paused)
+    if not timer4saving_history then return end
+    if paused then
+        timer4saving_history:stop()
+        record_history()
+    else
+        timer4saving_history:resume()
+    end
+end
+
+local function stop_recording()
+    record_generation = record_generation + 1
+    if record_timer then record_timer:kill(); record_timer = nil end
+    if timer4saving_history then timer4saving_history:kill(); timer4saving_history = nil end
+    unbind_key()
+    mp.unobserve_property(pause)
+end
+
+-- main function of the file
+local function record()
+    if not o.enabled or not file_loaded then return end
+    refresh_globals()
+    if pl_count and pl_count < 1 then return end
+    if not path or is_protocol(path) or not file_exist(path) then return end
+    if not dir or not fname then return end
+    included_dir_count = tablelength(o.included_dir)
+    if included_dir_count > 0 then
+        if not need_ignore(o.included_dir, dir) then return end
+    end
+    if need_ignore(o.excluded_dir, dir) then return end
+
+    msg.verbose('folder -- ' .. dir)
+    msg.verbose('playing -- ' .. fname)
+
+    local dir_record = bookmark_store.get_dir(dir)
+    if not dir_record then
+        pl_name = nil
+        return
+    end
+    pl_name = dir_record.file
+    if not pl_name or pl_name == '' then
+        pl_name = nil
+    end
+    if pl_name then
+        pl_path = utils.join_path(dir, pl_name)
+    else
+        pl_name = fname
+        pl_path = path
+    end
+
+    if o.use_playlist or pl_count > 1 then
+        pl_list = get_playlist()
+    else
+        pl_list = create_playlist(dir)
+    end
+
+    pl_idx = get_playlist_idx(pl_name)
+    if (pl_idx == nil) then
+        msg.verbose('Playlist not found. Creating a new one...')
+    else
+        msg.verbose('playlist index --' .. pl_idx)
+    end
+
+    current_idx = get_playlist_idx(fname)
+    if current_idx then msg.verbose('current index -- ' .. current_idx) end
+
+    if current_idx and (pl_idx == nil) then
+        pl_idx = current_idx
+        pl_name = fname
+        pl_path = path
+    elseif current_idx and (pl_idx ~= current_idx) and o.timeout > 0 then
+        timeout, on_key = o.timeout, false
+        wait_msg = pl_idx
+        msg.verbose('Last watched episode -- ' .. wait_msg)
+        wait_jump_timer = mp.add_periodic_timer(1, wait_jumping)
+    end
+    timer4saving_history = mp.add_periodic_timer(o.save_period, record_history)
+    mp.observe_property("pause", "bool", pause)
+end
+
+mp.register_event('file-loaded', function()
+    stop_recording()
+    file_loaded = true
+    local path = mp.get_property("path")
+    if not is_protocol(path) then
+        path = normalize(path)
+        directory = utils.split_path(path)
+    else
+        directory = nil
+    end
+    if directory ~= nil then
+        local generation = record_generation
+        record_timer = mp.add_timeout(0.5, function()
+            if generation ~= record_generation or not file_loaded then return end
+            record_timer = nil
+            record()
+        end)
+    end
+end)
+
+mp.add_hook("on_unload", 50, function()
+    stop_recording()
+    record_history()
+    file_loaded = false
+end)
+mp.register_event('shutdown', stop_recording)

@@ -1,0 +1,31 @@
+# 运行时状态与可重建内容（不外发）
+state/
+cache/
+files/
+dist/
+.config-tool/
+__pycache__/
+.venv/
+*.pyc
+*.log
+
+# 缓存与生成物（体积大或可重建）
+script-assets/startup-format-logos/runtime/
+tools/mpv-web/test/.cache/
+.cache/
+fonts/sub/
+
+# 账号与凭据
+online-media/*-cookies.txt
+online-media/runtime/
+*.env
+tools/mpv-web/mpv-web.env
+network-media/vendor/
+state.json
+recent.jsonl
+bookmarks.jsonl
+
+# 本地残留
+*.bak
+*.tmp
+*.sock

@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=mpv Media Player
+Name[zh_CN]=mpv 播放器
+GenericName=Multimedia player
+GenericName[zh_CN]=多媒体播放器
+Comment=Video player
+Comment[zh_CN]=视频播放器
+# Exec 里显式带上 mpv 所在目录：配置里的脚本会按名字调用 alass / ffmpeg，
+# 从桌面启动时不继承 shell 的 PATH。%U 保持「拖文件/文件管理器打开」可用。
+Exec=@EXEC@ %U
+TryExec=@MPV_BIN@
+Icon=uperfic-mpv
+Terminal=false
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/quicktime;video/mpeg;audio/mp3;audio/flac;audio/wav;
+Keywords=video;player;mpv;
+Keywords[zh_CN]=视频;播放器;
+StartupNotify=true
+StartupWMClass=mpv

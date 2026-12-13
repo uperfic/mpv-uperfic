@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-21",
+  "architecture": "windows-x86_64",
+  "components": {
+    "python": {
+      "version": "3.14.6",
+      "distribution": "official-embeddable",
+      "archiveSha256": "DF901E84A896FF1EE720AD03377E0C8D8C2244FDA79808AEEAFF6316DF1CB75C"
+    },
+    "streamlink": {
+      "version": "8.5.0",
+      "distribution": "PyPI-wheel"
+    },
+    "websocket-client": {
+      "version": "1.9.2",
+      "distribution": "PyPI-wheel",
+      "scope": "Streamlink dependency, platform live danmaku, and isolated YouTube browser CDP login"
+    },
+    "yt-dlp": {
+      "version": "2026.08.19",
+      "distribution": "PyPI-wheel + matched yt-dlp-ejs + isolated PyInstaller executable",
+      "executableSha256": "98CB93ACB81E39E7148C8D86297267EEF6FE9DDFF625A765E13C24E908A33A83"
+    },
+    "yt-dlp-ejs": {
+      "version": "0.8.0",
+      "distribution": "PyPI-wheel bundled into yt-dlp.exe",
+      "wheelSha256": "79300E5FCA7F937A1EEEDE11F0456862C1B41107CE1D726871E0207424F4BDB4"
+    },
+    "deno": {
+      "version": "2.9.6",
+      "distribution": "official GitHub release windows-x86_64",
+      "archiveSha256": "15E5300B0BA3C3695A7621D90160A746EC9E710228CEE639AFA9D580F6E3CD11",
+      "executableSha256": "2FF9493DFA356BE2975F477025EA770088E9E9CB2C83D983236D13561B96B7A6",
+      "authenticodeSubject": "CN=Deno Land Inc., O=Deno Land Inc., L=San Diego, S=California, C=US"
+    },
+    "pyinstaller": {
+      "version": "6.22.0",
+      "scope": "yt-dlp.exe bootloader/build only"
+    },
+    "qrcodegen": {
+      "distribution": "vendored Nayuki source",
+      "license": "MIT",
+      "scope": "local Bilibili login QR rendering only"
+    },
+    "yt-dlp-youtube": {
+      "version": "2026.10.10.233141",
+      "distribution": "official immutable Python zipimport",
+      "scope": "resolve_youtube.py only; shared Bilibili/account runtime unchanged",
+      "path": "runtime/youtube/yt-dlp-2026.10.10.233141.zip",
+      "source": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/download/2026.10.10.233141/yt-dlp",
+      "sourceCommit": "8973412",
+      "archiveSha256": "F40B6A9E4C5786360953911CAB5D2F87507626B8FB7BFEE3F8F1C2E5CF341FAE",
+      "bundledEjsVersion": "0.8.0",
+      "license": "portable_config/online-media/runtime/youtube/yt-dlp-LICENSE.txt",
+      "thirdPartyLicenses": "portable_config/online-media/runtime/youtube/THIRD_PARTY_LICENSES.txt"
+    }
+  },
+  "runtime": {
+    "denoExeSha256": "2FF9493DFA356BE2975F477025EA770088E9E9CB2C83D983236D13561B96B7A6",
+    "pythonExeSha256": "03168C01B7B7491423350E82C26FEE71F35B43694D1319D3C668BDA6903A0C38",
+    "pythonStdlibSha256": "E13E610C2E56173CC933986F38C56C7439E4E1519DDF98829E92C5D348F1C376",
+    "siteImportEnabled": false,
+    "packageDirectory": "runtime/pkgs",
+    "helpers": {
+      "resolve_bilibili.py": "C3827393E12A6E1266333FD390AA55E75EE382D2E49381D2E2612E9CAF8B0E2D",
+      "resolve_live.py": "EE710E32F1099B1FAEADFD6537462A165A585537086564905F831C8BA0D5FEEC",
+      "resolve_youtube.py": "A5D6D659E5A6FBF9081DA6FD3F41A31F4A2133D89A5085DB35E09501344C2C47",
+      "quality_display.py": "FEC34DBE8C5CB2FA0F2D91E5857DA23CA6DEE05F96147E5A3B92722D7A0D2A09",
+      "plugins/bilibili.py": "281E3B773EF5F9CBB88512BD109EA550AFFBC2855EC0B95A22A4FBDA6A039C8C",
+      "bilibili_live_danmaku.py": "885C0FA0568D4255F8A662E469482FCF55C2D258406F4ACCC12E66DEFF07BDEE",
+      "platform_live_danmaku.py": "53B58896AB436DE5B360DF7FC6EA61259C2FB8E99A885B9F8DBF99F9E51B958D",
+      "bilibili_qr_login.py": "6DEE258D125461D8768945F340766AC409FFA100879B2ACFB9E5C7E4E773038A",
+      "qrcodegen.py": "9F4ED1DD201DCB92B1BC0D6E14F46C754BCFF0CE48580C5D7E8ACE8F6926C8EF",
+      "youtube_cookie_import.py": "F889334C388EE3EECF8B458FC8F9CDFA238A5C3695D03EA1D0FAE79FA606B4BE",
+      "douyin_live_danmaku.py": "6ABA16C774EB88CD2AA61DABF4CADE07AC3290E5AA9E8785DE21CAD875B95CE1",
+      "youtube_auth.py": "07A89DFF0BF786E6C29140B2BCA81902BACD91DD852A323B24371E0EED94F119",
+      "plugins/huya.py": "50CBC49888CB2E1F0462566B1D21B3604F67D7314F27086E575599C2893E6D3B",
+      "huya_live_info.py": "C7F8F6E7AA4BBF9AD8A7A9BCC989C8B196407A0347350A51BB21C79B25389D85"
+    }
+  }
+}

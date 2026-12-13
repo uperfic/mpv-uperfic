@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>mpv (uperfic) — cyberpunk (optical variant for 16–24 px)</title>
+  <!-- 极小尺寸光学版（16–24px）：描边加粗到 56 并改实色（≈1.3px @24），去掉 <1px 的 RGB 描边虚影、
+       霓虹外发光、HUD 网格与扫描线，只保留底盘渐变 + 红橙描边 + 播放标记 + 三条信号杠。
+       渲染管线见 tools/icons/render-icons.sh。 -->
+  <defs>
+    <linearGradient id="chassisGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0e0c10"/>
+      <stop offset="1" stop-color="#030305"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0" y1="49.2" x2="0" y2="974.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff2d3c"/>
+      <stop offset="1" stop-color="#ff7a14"/>
+    </linearGradient>
+    <linearGradient id="markGrad" x1="0" y1="210" x2="0" y2="814" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff7070"/>
+      <stop offset="1" stop-color="#d60014"/>
+    </linearGradient>
+    <radialGradient id="bloomRed" cx="0.20" cy="0.90" r="0.60">
+      <stop offset="0" stop-color="#600414" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#600414" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bloomMagenta" cx="0.85" cy="0.92" r="0.55">
+      <stop offset="0" stop-color="#5a0646" stop-opacity="0.40"/>
+      <stop offset="1" stop-color="#5a0646" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="chassis">
+      <rect x="49.2" y="49.2" width="925.6" height="925.6" rx="230.4" fill="#fff"/>
+      <polygon points="805.8,49.2 974.8,49.2 974.8,218.2" fill="#000"/>
+    </mask>
+  </defs>
+
+  <g mask="url(#chassis)">
+    <rect x="49.2" y="49.2" width="925.6" height="925.6" fill="url(#chassisGrad)"/>
+    <rect x="49.2" y="49.2" width="925.6" height="925.6" fill="url(#bloomRed)"/>
+    <rect x="49.2" y="49.2" width="925.6" height="925.6" fill="url(#bloomMagenta)"/>
+    <rect x="49.2" y="49.2" width="925.6" height="925.6" rx="230.4" fill="none"
+          stroke="#ff3444" stroke-width="56"/>
+    <line x1="805.8" y1="49.2" x2="974.8" y2="218.2" stroke="#ff3444" stroke-width="56"/>
+  </g>
+
+  <polygon points="351.8,215.4 351.8,808.6 731.2,512" fill="url(#markGrad)"/>
+
+  <g>
+    <rect x="732" y="432" width="108" height="13" fill="#ffd228"/>
+    <rect x="732" y="512" width="164" height="13" fill="#ff463c"/>
+    <rect x="732" y="585" width="80" height="13" fill="#ff2882"/>
+  </g>
+</svg>
